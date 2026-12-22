@@ -90,7 +90,7 @@ function extract(text,results){
 function answer(a,generated=false){
  if(!a)return;
  const panel=$('answer');panel.replaceChildren();panel.hidden=false;
- node(panel,'strong',generated?'Local AI summary · check sources':'FLASH AI · selected excerpt');
+ node(panel,'strong',generated?'Local AI summary · check sources':'Source excerpt');
  node(panel,'p',a.text);
  a.sources.forEach((r,i)=>link(panel,'['+(i+1)+'] '+new URL(r.url).hostname+'  ',r.url))
 }
@@ -144,3 +144,21 @@ async function init(){
 }
 if(mode==='static'&&'serviceWorker' in navigator)navigator.serviceWorker.register('/flash-sw.js',{scope:'/flash.html'}).catch(()=>{});
 init();
+
+function refreshClock(){
+ const now=new Date();
+ document.getElementById('clock').textContent=now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false});
+ const dateLabel=document.getElementById('date');
+ if(dateLabel)dateLabel.textContent=now.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});
+}
+refreshClock();
+setInterval(refreshClock,10000);
+
+for(const [i,b] of Array.from(document.querySelectorAll('#shortcuts button')).entries()){
+ b.dataset.icon=['Py','JS','DB','</>','#','GH'][i];
+}
+document.addEventListener('keydown',event=>{
+ if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&document.activeElement.tagName!=='INPUT'&&!document.querySelector('dialog[open]')){
+ event.preventDefault();document.getElementById('q').focus();
+ }
+});
