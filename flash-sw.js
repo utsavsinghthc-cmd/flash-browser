@@ -1,7 +1,7 @@
-const cacheName='flash-web-v1';
-const assets=['/flash.html','/flash.webmanifest','/flash-180.png','/flash-192.png','/flash-512.png','/flash-index.json'];
+const cacheName='flash-web-1bd9a9403a';
+const assets=['/flash.html','/flash.webmanifest','/flash-180.png','/flash-192.png','/flash-512.png','/app.js','/styles.css','/model.json','/snapshot.json'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(c=>c.addAll(assets)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('flash-web-')&&k!==cacheName)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',event=>{
  const url=new URL(event.request.url);
  if(url.origin!==location.origin||event.request.method!=='GET'||!assets.includes(url.pathname))return;
