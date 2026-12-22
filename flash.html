@@ -1,0 +1,104 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a101c"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FLASH"><meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="/flash-180.png"><link rel="icon" href="/flash-192.png"><link rel="manifest" href="/flash.webmanifest">
+<title>FLASH Web • Search &amp; bookmarks</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 20%,#18305075,transparent 59%),#0a101c;color:#f1f5ff;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;min-height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);color-scheme:dark}
+main,header,footer{width:min(91%,750px);margin:auto}header,footer,.row,.pill,form,.inline,.switch{display:flex;align-items:center;gap:10px}
+header,footer{justify-content:space-between;padding:18px 0}header{border-bottom:1px solid #ffffff12}
+button,input,select{font:inherit;color:inherit;border:0;background:none;min-width:0}
+button,a{cursor:pointer;touch-action:manipulation}button,.pill{min-height:44px;padding:10px 15px;border-radius:14px;background:#1b273b;font-size:14px;font-weight:600}
+a{color:#ffbf58;text-decoration:none}button:hover,a:hover{filter:brightness(1.18)}.inline{background:none;padding:0;font-weight:900;letter-spacing:-.6px;font-size:19px;font-style:italic}.inline img{border-radius:9px}
+.gold{background:#ffb229;color:#121927}#intro{text-align:center;margin:clamp(38px,10vh,115px) auto 28px}
+h1{font-size:clamp(46px,9vw,76px);letter-spacing:-3px;margin:0;line-height:1.1;font-style:italic;font-weight:950}h1 span{color:#ffb229}
+p,small,footer{color:#b0bdd1}p{font-size:15px;margin:12px auto 0}#intro p{max-width:440px}
+form{border:1px solid #526583;background:#111c2d;border-radius:21px;padding:7px;box-shadow:0 12px 55px #0003}form:focus-within{border-color:#ffb229}input{flex:1;width:0;padding-left:9px;outline:0;font-size:17px}#search{font-size:23px;line-height:20px;min-width:48px}
+.switch{flex-wrap:wrap;gap:6px;margin:16px 0 24px}.switch button{background:none;color:#acbdd6;padding:7px 12px}.switch .active{background:#25344c;color:#fff}#saved{margin-left:auto;color:#ffc361}
+h2{font-size:19px;letter-spacing:-.4px;margin:16px 0 12px}.row{padding:13px 0;border-bottom:1px solid #ffffff14}
+.row a{flex:1;min-width:0;overflow-wrap:anywhere;color:#f4f7ff;font-weight:600}.row small{display:block;font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.row button{font-size:22px;line-height:1;color:#ffbd45;padding:10px 12px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:22px}.grid a{background:#172338;border:1px solid #ffffff12;color:white;border-radius:16px;padding:15px 5px;text-align:center;font-size:14px}
+.grid b{display:block;font-size:23px;color:#ffba42;margin-bottom:3px}#more{margin:16px 0}#links{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}footer{flex-wrap:wrap;font-size:13px;margin-top:30px;border-top:1px solid #ffffff1a}summary{cursor:pointer;padding:10px 0}details{font-size:14px;color:#b2c1d8}dialog{border:1px solid #3f526f;width:min(92%,430px);border-radius:24px;background:#142035;color:white;padding:24px}dialog::backdrop{background:#000a}li{margin:10px 0}dialog button{width:100%;margin-top:18px}
+[hidden]{display:none!important}.compact #intro{display:none}.compact main{padding-top:20px}
+@media(max-width:500px){.switch button{font-size:13px;padding:6px 9px}.switch{gap:2px}#intro{margin-top:42px}.grid a{font-size:13px}p{font-size:14px}.grid{gap:7px}input{font-size:16px}.inline{font-size:17px}header button{padding:8px 11px}}
+@media(display-mode:standalone){#install{display:none}}
+</style></head><body>
+<header><button class="inline" id="home"><img width="32" alt="" src="/flash-180.png">FLASH</button><button id="install">＋ Add to Home Screen</button></header>
+<main><section id="intro"><h1>FLASH<span>.</span></h1><p>Find a website, look up code or open a link.</p></section>
+<form id="form"><input id="q" aria-label="Search or enter an HTTPS address" placeholder="Search or enter a website" type="search" maxlength="240" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="search" aria-label="Search" class="gold">→</button></form>
+<div class="switch"><button data-filter="all" class="active">All</button><button data-filter="0">Sites</button><button data-filter="1">Web docs</button><button data-filter="2">Python</button><button id="saved" data-filter="saved">☆ Saved</button></div>
+<div id="quick" class="grid"></div><h2 id="title" aria-live="polite">Loading the search index…</h2><div id="list"></div><button id="more" hidden>Show more</button><div id="links"></div>
+<details><summary>What does FLASH search?</summary>
+Search runs on your device across a curated website directory and documentation titles from <a href="https://developer.mozilla.org/en-US/search-index.json" target="_blank" rel="noopener">MDN contributors</a> (<a href="https://creativecommons.org/licenses/by-sa/2.5/" target="_blank" rel="noopener">CC BY-SA 2.5</a>) and the <a href="https://docs.python.org/3/copyright.html" target="_blank" rel="noopener">Python Software Foundation</a> (<a href="https://docs.python.org/3/license.html" target="_blank" rel="noopener">PSF license</a>). The downloadable index reorganizes titles and links by topic. MDN material retains its license. This is a snapshot, not a full-web index. Bookmarks stay in this browser. Only selecting an external search sends that query to the provider. Links open outside FLASH Web.</details>
+<footer><span>Developed by <b>Utsav Singh</b></span><a href="/#downloads">Downloads</a></footer></main>
+<dialog id="guide"><h2>Add FLASH to your iPhone</h2><ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b> and select <b>Add to Home Screen</b>.</li><li>Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</li></ol><p>On Android, use the browser menu and choose Install app or Add to Home screen.</p><p>FLASH Web searches and saves links. Your browser opens external sites.</p><button id="done" class="gold">Got it</button></dialog>
+<script>
+const $=id=>document.getElementById(id),q=$('q')
+let rows=[],mode='all',ready=false,limit=10,book=[],error=false
+try{book=JSON.parse(localStorage.getItem('flashBookmarks')||'[]').filter(x=>Array.isArray(x)&&address(x[1]))}catch{}
+function address(s){
+ if(!s||/\s/.test(s)||s.includes('\\'))return null
+ try{let u=new URL(/^https:\/\//i.test(s)?s:'https://'+s)
+ if(u.protocol!=='https:'||!u.hostname.includes('.')||u.username||u.password||(!/^https:\/\//i.test(s)&&!/^([a-z0-9-]+\.)+[a-z]{2,63}(:\d+)?([/?#]|$)/i.test(s)))return null
+ return u.href}catch{return null}
+}
+function node(p,t,txt,cls){const a=document.createElement(t);if(cls)a.className=cls;a.textContent=txt;p.append(a);return a}
+function link(p,txt,url,cls){const a=node(p,'a',txt,cls);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
+const norm=t=>t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+function render(){
+ const raw=q.value.trim(),query=norm(raw),words=query.split(' ').filter(Boolean),saved=mode==='saved',start=!raw&&mode==='all'
+ document.body.classList.toggle('compact',!start)
+ $('quick').hidden=!start
+ $('list').replaceChildren();$('links').replaceChildren()
+ document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===mode);b.setAttribute('aria-pressed',b.dataset.filter===mode)})
+ const direct=address(raw)
+ let hits=[]
+ if(direct&&!saved)hits.push([10000,[direct,direct,'',0]])
+ if(!start){
+ const entries=saved?book:rows
+ for(const item of entries){
+ const [name,url,tags,type]=item
+ if(!saved&&mode!=='all'&&Number(mode)!==type)continue
+ if(url===direct&&!saved)continue
+ const title=item.title||norm(name),full=item.full||norm(name+' '+url+' '+tags)
+ if(!words.every(w=>full.includes(w)))continue
+ let score=(title===query?500:title.startsWith(query)?110:title.includes(query)?75:0)+(type===0?25:0)
+ if(words.includes(title))score+=35;for(const w of words)score+=(' '+title+' ').includes(' '+w+' ')?30:title.includes(w)?12:0
+ hits.push([query?score-title.length/100:0,item])
+ }
+ hits.sort((a,b)=>b[0]-a[0])
+ }
+ $('title').textContent=start?(ready?rows.length.toLocaleString('en-US')+' indexed pages and sites':error?'Index unavailable. Reconnect and reopen FLASH.':'Loading the search index…'):saved&&!book.length?'No saved links yet':!ready&&!saved&&!hits.length?(error?'Index unavailable':'Loading…'):hits.length?hits.length.toLocaleString('en-US')+(saved?' saved':' results'):'No local matches'
+ for(const [,item] of hits.slice(0,limit)){
+ const [title,url]=item,div=node($('list'),'div','','row'),a=link(div,title,url)
+ node(a,'small',url.replace('https://',''))
+ const marked=book.some(x=>x[1]===url),b=node(div,'button',marked?'★':'☆')
+ b.setAttribute('aria-label',(marked?'Remove ':'Save ')+title)
+ b.onclick=()=>{book=marked?book.filter(x=>x[1]!==url):[item,...book];try{localStorage.setItem('flashBookmarks',JSON.stringify(book))}catch{alert('Storage unavailable. Saved for this session only.')}render()}
+ }
+ $('more').hidden=hits.length<=limit
+ if(raw&&!saved&&!direct&&!raw.includes('://')){
+ link($('links'),'Search Google ↗','https://www.google.com/search?q='+encodeURIComponent(raw),'pill')
+ link($('links'),'DuckDuckGo ↗','https://duckduckgo.com/?q='+encodeURIComponent(raw),'pill')
+ }else if(start)node($('links'),'small','Search the site directory, MDN Web Docs and Python docs on this device. Tap ☆ beside a result to save it.')
+}
+for(const [name,url,mark] of [['YouTube','https://www.youtube.com','▶'],['GitHub','https://github.com','< >'],['ChatGPT','https://chatgpt.com','✳'],['AKTU','https://aktu.ac.in','A'],['Wikipedia','https://en.wikipedia.org','W'],['Gmail','https://mail.google.com','M']]){
+ const a=link($('quick'),'',url);node(a,'b',mark);node(a,'span',name)
+}
+$('install').onclick=()=>$('guide').showModal()
+$('done').onclick=()=>$('guide').close()
+$('home').onclick=()=>{q.value='';mode='all';render()}
+$('more').onclick=()=>{limit+=20;render()}
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{mode=b.dataset.filter;limit=10;render()})
+let timer
+q.oninput=()=>{clearTimeout(timer);limit=10;timer=setTimeout(render,135)}
+$('form').onsubmit=e=>{e.preventDefault();clearTimeout(timer);const u=address(q.value.trim());if(u&&/^https:\/\//i.test(q.value.trim()))window.open(u,'_blank','noopener,noreferrer');q.blur();render()}
+render()
+fetch('/flash-index.json').then(r=>r.json()).then(data=>{
+ rows=data.filter(x=>x[1].startsWith('https://'))
+ for(const a of rows){a.title=norm(a[0]);a.full=norm(a[0]+' '+a[1]+' '+a[2])}
+ ready=true;render()
+}).catch(()=>{error=true;render()})
+if('serviceWorker'in navigator)navigator.serviceWorker.register('/flash-sw.js',{scope:'/flash.html'}).catch(()=>{})
+</script></body></html>
