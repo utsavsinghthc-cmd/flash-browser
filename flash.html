@@ -1,17 +1,27 @@
-<!DOCTYPE html><html lang="en" data-mode="static"><head>
+<!doctype html>
+<html lang="en" data-mode="static"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Flash Browser</title><meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0b101c"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Flash Browser</title><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#111419">
 <link rel="search" type="application/opensearchdescription+xml" href="/opensearch.xml" title="Flash Browser">
-<link rel="icon" href="/flash-180.png"><link rel="apple-touch-icon" href="/flash-180.png">
-<link rel="stylesheet" href="/9990d165b2-styles.css"><script defer src="/d4693bf884-app.js"></script><link rel="manifest" href="/flash.webmanifest"></head>
-<body><header><button id="home"><img src="/flash-180.png" width="32" height="32" alt="">Flash Browser</button><div><button id="theme" aria-label="Switch theme">◐</button><button id="help">About</button></div></header>
-<main><div id="intro"><time id="clock"></time><p id="date"></p></div>
-<form id="form" action="/search" method="get"><input id="q" type="search" name="q" autocomplete="off" autocapitalize="off" maxlength="200" spellcheck="false" enterkeyhint="search" aria-label="Search Flash Browser" placeholder="Search or enter a website"><button class="go" aria-label="Search">→</button></form>
-<div id="suggest" hidden></div><nav><button id="all" class="active">Web</button><button id="saved">☆ Saved</button><button id="install" hidden>＋ Install</button></nav>
-<div id="shortcuts"></div><p id="info" role="status">Loading the index…</p><section id="answer" hidden></section>
-<div id="list"><!--SSR--></div><div id="pages"></div>
-<details><summary>How search works</summary><p id="about"></p><p>The small on-device model selects a relevant passage when available. Check its source. Saved links stay on this device. No ads or tracking pixels. Check the source before relying on an answer.</p>
-<p id="credit">Directory data from <a href="https://developer.mozilla.org/en-US/search-index.json">MDN contributors</a> (<a href="https://creativecommons.org/licenses/by-sa/2.5/">CC BY-SA 2.5</a>), <a href="https://docs.python.org/3/license.html">Python Software Foundation</a>, <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and linked Wikipedia contributors (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Entries are reformatted and shortened. Respective open licenses apply.</p></details></main>
-<footer>Developed by Utsav Singh <a id="download" href="https://flashbrowser.website/#downloads">Browser downloads</a></footer>
-<dialog id="guide"><h2>Flash Browser</h2><p id="guideText"></p><button class="go" id="close">Done</button></dialog></body></html>
+<link rel="icon" href="/flash-180.png"><link rel="apple-touch-icon" href="/flash-180.png"><link rel="manifest" href="/flash.webmanifest">
+<link rel="stylesheet" href="/41cec74881-styles.css"><script defer src="/f728a6f3b7-app.js"></script></head>
+<body class="start">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<symbol id="pic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m5 20 10-10 6 6"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="mark" viewBox="0 0 24 24"><path d="M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5Z"/></symbol>
+</svg>
+<header><button id="home"><img src="/flash-180.png" alt="" width="34" height="34">Flash Browser</button>
+<div><button id="library" title="Saved links" aria-label="Saved links"><svg><use href="#mark"/></svg></button><button id="theme" title="Switch theme" aria-label="Switch theme"><svg viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/></svg></button><button id="help" aria-label="Search settings" title="Search settings"><svg viewBox="0 0 24 24"><path d="M3 6h6m5 0h7M3 12h11m5 0h2M3 18h2m5 0h11"/><circle cx="11.5" cy="6" r="2.3"/><circle cx="16.5" cy="12" r="2.3"/><circle cx="7.5" cy="18" r="2.3"/></svg></button></div></header>
+<main>
+<div id="intro"><time id="clock"></time><p id="date"></p></div>
+<div class="query"><form id="form"><svg><use href="#find"/></svg><input type="search" id="q" name="q" aria-label="Search Flash Browser" placeholder="Search or enter a website" autocomplete="off" maxlength="200" spellcheck="false" enterkeyhint="search"><button type="button" id="visual" title="Search images" aria-label="Search images"><svg><use href="#pic"/></svg></button><button type="submit" class="go" aria-label="Search"><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></form><div id="suggest" hidden></div></div>
+<nav><button id="all"><svg><use href="#find"/></svg>All</button><button id="images"><svg><use href="#pic"/></svg>Images</button><button id="saved"><svg><use href="#mark"/></svg>Saved</button></nav>
+<div id="shortcuts"></div>
+<p id="info" role="status"></p><div id="access" hidden><span>Include online results and photos?</span><button id="enable">Allow</button><button id="skip">No thanks</button><p id="notice"></p></div>
+<div id="content"><div id="column"><section id="answer" hidden></section><section id="tools"></section><section id="strip" hidden></section><div id="list"></div></div><aside id="gallery" hidden></aside></div><div id="pages"></div>
+</main>
+<footer><span>Developed by <b>Utsav Singh</b></span><button id="wall"><svg><use href="#pic"/></svg> Wallpaper</button><a id="download" href="/#downloads">Get Flash Browser ↗</a></footer>
+<dialog id="guide"><h2>Search settings</h2><label><input type="checkbox" id="network"> Include online results and photos</label><p id="about"></p><button id="install" hidden>Install web app</button><p id="guideText"></p><details><summary>Sources &amp; credits</summary><p id="credit">Directory data from <a href="https://developer.mozilla.org/en-US/search-index.json">MDN contributors</a> (<a href="https://creativecommons.org/licenses/by-sa/2.5/">CC BY-SA 2.5</a>), <a href="https://docs.python.org/3/license.html">Python Software Foundation</a>, <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and linked Wikipedia contributors (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Entries are reformatted and shortened. Respective open licenses apply.<br>Domains adapted from <a href="https://majestic.com/reports/majestic-million">Majestic Million</a> (CC BY 3.0). Images via Openverse and Wikipedia. Check individual licenses. Wallpapers from <a href="https://images.unsplash.com/photo-1470770841072-f978cf4d019e">Unsplash</a> and <a href="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b">Unsplash</a>.</p></details><button id="close">Done</button></dialog>
+<dialog id="viewer"><button id="dismiss" aria-label="Close preview">×</button><div id="preview"></div><div id="controls"><button id="prev" aria-label="Previous image">←</button><span id="position"></span><button id="next" aria-label="Next image">→</button></div></dialog>
+</body></html>
