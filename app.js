@@ -402,13 +402,14 @@ async function render(){
  if(grid){if(!enabled)info.textContent='Allow online results to see images.';return}
  const aliases={'भारत':'India','लखनऊ':'Lucknow','दिल्ली':'Delhi','नई दिल्ली':'New Delhi','ताज महल':'Taj Mahal','ताजमहल':'Taj Mahal','यूट्यूब':'YouTube','गूगल':'Google','उत्तर प्रदेश':'Uttar Pradesh','मुंबई':'Mumbai','आगरा':'Agra','अयोध्या':'Ayodhya','एकेटीयू':'AKTU'};
  const lookup=Object.hasOwn(aliases,text)?aliases[text]:text;
- const basic=ready?local(lookup,1,true):{results:[],total:0};
+ let basic=ready?local(lookup,1,true):{results:[],total:0};
  const quick=page===1?basic.results.slice(0,5):[];quick.forEach(r=>draw(r,false));
  if(quick.length)info.textContent=enabled?'Finding more results…':'Searching…';
  const fresh=/\b(today|news|latest|current)\b/i.test(text);
  const sites=text.length<64&&(!text.includes(' ')||!basic.total)?domains(text).catch(()=>[]):Promise.resolve([]);
  const web=enabled?(cached?.text===text&&page>1&&Date.now()-cached.at<120000?cached.data:online(text,false,signal).catch(()=>({all:[],failed:4}))):{all:[],failed:0};
- const [names,data]=await Promise.all([sites,web]);if(id!==version)return;
+ const [names,data]=await Promise.all([sites,web,indexReady]);if(id!==version)return;
+ if(!basic.total&&ready)basic=local(lookup,1,true);
  if(enabled)cached={text,data,at:Date.now()};
  const first=names.filter(r=>r.score>=4).slice(0,3),others=names.filter(r=>r.score<4).slice(0,basic.total?3:25);
  const extra=[...first.slice(0,1),...data.all,...(!basic.total&&!first.length&&!data.all.length?others:[])];
@@ -427,12 +428,12 @@ async function render(){
  controls(total,text);
 }
 window.addEventListener('hashchange',render);
-async function start(){
- render();
+async function loadIndex(){
  try{
  const data=await Promise.all([fetch('/model.json').then(r=>r.json()),fetch('/snapshot.json').then(r=>r.json())]);
  weights=data[0];rows=data[1].map(([title,url,tags,kind,snippet='',authority=0,time=0])=>({title,url,kind,snippet,authority,time,key:norm(title),full:norm([title,url,tags,snippet].join(' '))}));
- ready=true;if(q.value&&kind==='all'&&permission!=='yes'&&q.value===new URLSearchParams(location.hash.slice(1)).get('q'))render()
- }catch{if(!permission&&q.value)$('info').textContent='Reconnect to load search data.'}
+ ready=true
+ }catch{ready=false}
 }
-start();
+const indexReady=loadIndex();
+render();
