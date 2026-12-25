@@ -74,20 +74,69 @@ function extract(text,results){
 function answer(a,generated=false){
  if(!a)return;
  const panel=$('answer');panel.replaceChildren();panel.hidden=false;
- node(panel,'strong',generated?'Local AI summary · check sources':'Source excerpt');
+ node(panel,'strong',generated?'AI summary':'Source excerpt');
  node(panel,'p',a.text);
  a.sources.forEach((r,i)=>link(panel,'['+(i+1)+'] '+new URL(r.url).hostname+'  ',r.url))
 }
+function canonical(raw){
+ const u=new URL(raw);
+ u.hostname=u.hostname.replace(/^www\./,'');
+ for(const k of [...u.searchParams.keys()])if(/^(utm_|fbclid$|gclid$|msclkid$)/i.test(k))u.searchParams.delete(k);
+ u.searchParams.sort();
+ return u.host+u.pathname.replace(/\/+$/,'')+u.search+(u.hash.startsWith('#/')?u.hash:'')
+}
+function orderResults(text,items){
+ const words=tokens(topic(text)),phrase=words.join(' '),stem=phrase.replaceAll(' ','');
+ const fresh=/\b(today|news|latest|current)\b/i.test(text);
+ const results=new Map();
+ for(const [i,r] of items.entries()){
+  const url=address(r.url||'');if(!url)continue;
+  const u=new URL(url),host=u.hostname.replace(/^www\./,''),title=norm(r.title||host);
+  const key=canonical(url),brand=host.split('.')[0].replaceAll('-','');
+  const isDomain=r.source?.startsWith('Domain match');
+  const exact=stem&&brand===stem&&u.pathname==='/';
+  const match=title===phrase||title===norm(text);
+  const headline=' '+title+' '+norm(host)+' ',full=headline+norm(r.snippet||'')+' ';
+  const n=Math.max(words.length,1),coverage=words.filter(w=>full.includes(' '+w+' ')).length/n;
+  const titleHits=words.filter(w=>headline.includes(' '+w+' ')).length/n;
+  if(!exact&&!match&&coverage===0&&r.kind===undefined&&!isDomain)continue;
+  if(isDomain&&!exact&&(words.length>1||!brand.startsWith(stem)||stem.length<3))continue;
+  let score=titleHits*52+coverage*24+(match?65:0)+(exact?90:0)+(phrase&&title.startsWith(phrase+' ')?17:0);
+  if(r.kind===0)score+=31;
+  if(r.snippet)score+=8;
+  if(r.source?.startsWith('Website listed'))score+=28;
+  if(isDomain)score-=exact?32:55;
+  if(fresh&&r.time)score+=110*Math.exp(-Math.max(0,Date.now()/1000-r.time)/604800);
+  score+=12/(1+i/8);
+  if(!results.has(key)||results.get(key).score<score)results.set(key,{r,score,host});
+ }
+ const sorted=[...results.values()].sort((a,b)=>b.score-a.score),counts=new Map(),top=[],rest=[];
+ for(const {r,host} of sorted){
+  const n=counts.get(host)||0;counts.set(host,n+1);
+  (n<2&&top.length<10?top:rest).push(r)
+ }
+ return top.concat(rest)
+}
 function draw(r,saved){
- if(!address(r.url))return;
+ const url=address(r.url||'');if(!url)return;
+ const u=new URL(url),host=u.hostname.replace(/^www\./,'');
  const card=node($('list'),'article',''),line=node(card,'div','');
- link(line,r.title,r.url);
- const has=()=>book.some(y=>y.url===r.url),b=node(line,'button',has()?'★':'☆');
- b.setAttribute('aria-label','Toggle bookmark for '+r.title);
- b.onclick=()=>{book=has()?book.filter(y=>y.url!==r.url):[{title:r.title,url:r.url},...book];store('flashBookmarks',JSON.stringify(book));b.textContent=has()?'★':'☆';if(saved)render()};
- if(r.source)node(card,'small',r.source).className='provider';
- node(card,'small',r.url);
- if(r.snippet)node(card,'p',r.snippet)
+ const badge=node(line,'span',host[0].toUpperCase());badge.className='initial';
+ badge.setAttribute('aria-hidden','true');
+ const meta=node(line,'div','');meta.className='meta';
+ node(meta,'span',host);
+ let path=u.pathname.split('/').filter(Boolean).slice(0,3).map(x=>{try{return decodeURIComponent(x).replaceAll('_',' ')}catch{return x}}).join(' › ');
+ const detail=r.source?.replace('Domain match · unverified','Domain match').replace('Website listed by Wikidata','Listed on Wikidata');
+ if(detail||path)node(meta,'small',detail||path);
+ const has=()=>book.some(y=>canonical(y.url)===canonical(url)),b=node(line,'button',has()?'★':'☆');
+ const title=(r.title||host).replace(/^FLASH Browser/,'Flash Browser').replace(/ · Website$/,'');
+ b.setAttribute('aria-label','Save '+title);b.setAttribute('aria-pressed',has());b.title=has()?'Remove from saved':'Save link';
+ b.onclick=()=>{book=has()?book.filter(y=>canonical(y.url)!==canonical(url)):[{title,url},...book];store('flashBookmarks',JSON.stringify(book));b.textContent=has()?'★':'☆';b.setAttribute('aria-pressed',has());b.title=has()?'Remove from saved':'Save link';if(saved)render()};
+ link(card,title,url);
+ if(r.snippet){
+  const p=node(card,'p',''),s=r.snippet.replace(/\s+/g,' ').trim(),words=new Set(tokens(q.value));
+  for(const part of s.split(/([\p{L}\p{M}\p{N}]+)/u))if(part&&words.has(norm(part)))node(p,'strong',part);else p.append(part)
+ }
 }
 if(mode==='static'&&'serviceWorker' in navigator)navigator.serviceWorker.register('/flash-sw.js',{scope:'/flash.html'}).catch(()=>{});
 
@@ -189,7 +238,7 @@ function reader(text,hits,id){
  const definition=exact&&(/^(what|who) (is|are|was|were) /i.test(text)||norm(text)===norm(exact.title));
  const evidence=exact?[exact]:candidates.slice(0,3);
  if(!evidence.length||/[\u0900-\u097f]/.test(text))return;
- const box=$('tools'),ask=node(box,'button','✦ Ask AI'),status=node(box,'small','English • optional local model • ~90 MB first use');
+ const box=$('tools'),ask=node(box,'button','Ask AI'),status=node(box,'small','English · first use may download 90 MB');
  ask.onclick=async()=>{
   ask.disabled=true;status.textContent='Preparing AI on your device…';
   const contexts=evidence.map(r=>definition?r.snippet.split(/(?<=[.!?])\s+/)[0].slice(0,750):r.snippet.slice(0,850));
@@ -351,7 +400,9 @@ async function render(){
  info.textContent='Searching…';
  if(enabled&&(grid||page===1))photos(topic(text),signal,page).then(rows=>gallery(rows,text,id)).catch(()=>gallery([],text,id));
  if(grid){if(!enabled)info.textContent='Allow online results to see images.';return}
- const basic=ready?local(text,1,true):{results:[],total:0};
+ const aliases={'भारत':'India','लखनऊ':'Lucknow','दिल्ली':'Delhi','नई दिल्ली':'New Delhi','ताज महल':'Taj Mahal','ताजमहल':'Taj Mahal','यूट्यूब':'YouTube','गूगल':'Google','उत्तर प्रदेश':'Uttar Pradesh','मुंबई':'Mumbai','आगरा':'Agra','अयोध्या':'Ayodhya','एकेटीयू':'AKTU'};
+ const lookup=Object.hasOwn(aliases,text)?aliases[text]:text;
+ const basic=ready?local(lookup,1,true):{results:[],total:0};
  const quick=page===1?basic.results.slice(0,5):[];quick.forEach(r=>draw(r,false));
  if(quick.length)info.textContent=enabled?'Finding more results…':'Searching…';
  const fresh=/\b(today|news|latest|current)\b/i.test(text);
@@ -360,14 +411,17 @@ async function render(){
  const [names,data]=await Promise.all([sites,web]);if(id!==version)return;
  if(enabled)cached={text,data,at:Date.now()};
  const first=names.filter(r=>r.score>=4).slice(0,3),others=names.filter(r=>r.score<4).slice(0,basic.total?3:25);
- const extra=unique([...first,...data.all,...others]);
- const combinedList=unique([...extra,...basic.results]);
+ const extra=[...first.slice(0,1),...data.all,...(!basic.total&&!first.length&&!data.all.length?others:[])];
+ const combinedList=orderResults(lookup,[...extra,...basic.results]);
  const total=combinedList.length,combined=combinedList.slice((page-1)*10,page*10);
  $('list').replaceChildren();combined.forEach(r=>draw(r,false));
- info.textContent=(combined.length?'Results for “'+text+'”':'No matching results. Try fewer words.')+(data.failed?' · Some sources unavailable':'');
+ info.textContent=(combined.length?'':'No matching results. Try fewer words.')+(data.failed?' Some sources unavailable':'');
  if(!fresh&&page===1){
-  const wiki=combined.find(r=>r.source?.startsWith('Wikipedia')&&r.snippet?.length>55);
-  if(wiki)answer({text:wiki.snippet.split(/(?<=[.!?।])\s+/).slice(0,2).join(' '),sources:[wiki]});else answer(extract(text,combined));
+  if(/^(what|who|why|when|how|where|which|define|explain)\b|[?？]$/i.test(text)){
+   const wiki=combined.find(r=>r.source?.startsWith('Wikipedia')&&r.snippet?.length>55&&norm(r.title)===norm(topic(text)));
+   if(wiki)answer({text:wiki.snippet.split(/(?<=[.!?।])\s+/).slice(0,2).join(' '),sources:[wiki]});
+   else answer(extract(text,combined))
+  }
   reader(text,combined,id)
  }
  controls(total,text);
