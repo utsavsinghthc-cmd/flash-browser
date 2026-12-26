@@ -24,7 +24,7 @@ try{
 }catch{}
 $('theme').onclick=()=>store('flashTheme',document.documentElement.classList.toggle('light')?'light':'dark');
 $('install').hidden=api||offline||matchMedia('(display-mode: standalone)').matches;
-function hideSuggest(){suggestToken++;clearTimeout(timer);$('suggest').hidden=true}
+function hideSuggest(){selectedSuggestion=-1;suggestToken++;clearTimeout(timer);$('suggest').hidden=true}
 $('form').onsubmit=e=>{e.preventDefault();go(q.value)};
 document.addEventListener('click',e=>{if(e.target!==q)hideSuggest()});
 q.onkeydown=e=>{if(e.key==='Escape')hideSuggest()};
@@ -85,9 +85,9 @@ function canonical(raw){
  u.searchParams.sort();
  return u.host+u.pathname.replace(/\/+$/,'')+u.search+(u.hash.startsWith('#/')?u.hash:'')
 }
-function orderResults(text,items){
+function orderResults(text,items,original=text){
  const words=tokens(topic(text)),phrase=words.join(' '),stem=phrase.replaceAll(' ','');
- const fresh=/\b(today|news|latest|current)\b/i.test(text);
+ const fresh=/\b(today|news|latest|current)\b/i.test(original);
  const results=new Map();
  for(const [i,r] of items.entries()){
   const url=address(r.url||'');if(!url)continue;
@@ -103,6 +103,12 @@ function orderResults(text,items){
   if(isDomain&&!exact&&(words.length>1||!brand.startsWith(stem)||stem.length<3))continue;
   let score=titleHits*52+coverage*24+(match?65:0)+(exact?90:0)+(phrase&&title.startsWith(phrase+' ')?17:0);
   if(r.kind===0)score+=31;
+  if(phrase&&(' '+title+' ').includes(' '+phrase+' '))score+=22;
+  if(!match&&!exact&&coverage<0.5&&!isDomain&&r.kind!==0)continue;
+  if(r.kind!==undefined&&coverage===0&&!isDomain&&r.kind!==0&&!r.key.startsWith(phrase))continue;
+  if(r.kind===0&&words.length>1&&words.every(w=>(' '+r.full+' ').includes(' '+w+' ')))score+=38;
+  if(!fresh&&r.source?.startsWith('Hacker News'))score-=15;
+  if(!fresh&&r.source?.startsWith('Crossref'))score-=10;
   if(r.snippet)score+=8;
   if(r.source?.startsWith('Website listed'))score+=28;
   if(isDomain)score-=exact?32:55;
@@ -121,20 +127,21 @@ function draw(r,saved){
  const url=address(r.url||'');if(!url)return;
  const u=new URL(url),host=u.hostname.replace(/^www\./,'');
  const card=node($('list'),'article',''),line=node(card,'div','');
- const badge=node(line,'span',host[0].toUpperCase());badge.className='initial';
+ const badge=node(line,'span',host[0].toUpperCase());badge.className='initial';badge.style.setProperty('--h',Array.from(host).reduce((a,b)=>(a*31+b.charCodeAt(0))%360,0));
  badge.setAttribute('aria-hidden','true');
  const meta=node(line,'div','');meta.className='meta';
  node(meta,'span',host);
  let path=u.pathname.split('/').filter(Boolean).slice(0,3).map(x=>{try{return decodeURIComponent(x).replaceAll('_',' ')}catch{return x}}).join(' › ');
- const detail=r.source?.replace('Domain match · unverified','Domain match').replace('Website listed by Wikidata','Listed on Wikidata');
+ const detail=r.source?.replace('Domain match · unverified','Unverified domain').replace('Website listed by Wikidata','Listed on Wikidata');
  if(detail||path)node(meta,'small',detail||path);
+ copyControl(line,url);
  const has=()=>book.some(y=>canonical(y.url)===canonical(url)),b=node(line,'button',has()?'★':'☆');
  const title=(r.title||host).replace(/^FLASH Browser/,'Flash Browser').replace(/ · Website$/,'');
  b.setAttribute('aria-label','Save '+title);b.setAttribute('aria-pressed',has());b.title=has()?'Remove from saved':'Save link';
  b.onclick=()=>{book=has()?book.filter(y=>canonical(y.url)!==canonical(url)):[{title,url},...book];store('flashBookmarks',JSON.stringify(book));b.textContent=has()?'★':'☆';b.setAttribute('aria-pressed',has());b.title=has()?'Remove from saved':'Save link';if(saved)render()};
  link(card,title,url);
  if(r.snippet){
-  const p=node(card,'p',''),s=r.snippet.replace(/\s+/g,' ').trim(),words=new Set(tokens(q.value));
+  const p=node(card,'p',''),words=new Set(tokens(q.value)),s=excerpt(r.snippet,words);
   for(const part of s.split(/([\p{L}\p{M}\p{N}]+)/u))if(part&&words.has(norm(part)))node(p,'strong',part);else p.append(part)
  }
 }
@@ -302,10 +309,11 @@ for(const [name,icon,url] of [['YouTube','▶','youtube.com'],['GitHub','</>','g
 function go(text,p=1,tab=kind==='saved'?'all':kind){
  hideSuggest();q.blur();text=text.trim();
  const params=new URLSearchParams();if(text)params.set('q',text);if(p>1)params.set('page',p);if(tab!=='all')params.set('tab',tab);
- const next=params.size?'#'+params:'';if(location.hash===next)render();else location.hash=next
+ const next=params.toString()?'#'+params:'';if(location.hash===next)render();else location.hash=next
 }
 function controls(total,text){
  if(page>1)node($('pages'),'button','← Previous').onclick=()=>go(text,page-1);
+ if(total>10)node($('pages'),'span',page+' / '+Math.ceil(total/10));
  if(page*10<total)node($('pages'),'button','Next →').onclick=()=>go(text,page+1)
 }
 async function photos(term,signal,p){
@@ -394,6 +402,8 @@ async function render(){
  $('gallery').hidden=$('strip').hidden=$('answer').hidden=true;
  $('access').hidden=!text||!!direct||enabled||(!grid&&permission==='no');
  const info=$('info');info.textContent='';window.scrollTo(0,0);
+ $('related').hidden=true;$('related').replaceChildren();
+ for(const k of ['Home','Find','Saved'])$('dock'+k).setAttribute('aria-current',(home?k==='Home':saved?k==='Saved':k==='Find')?'page':'false');
  if(home)return;
  if(saved){info.textContent=book.length?book.length+' saved links':'Save a result with the star to find it here.';book.forEach(r=>draw(r,true));return}
  if(direct){info.textContent='Website';draw({url:direct,title:direct},false);return}
@@ -401,22 +411,39 @@ async function render(){
  if(enabled&&(grid||page===1))photos(topic(text),signal,page).then(rows=>gallery(rows,text,id)).catch(()=>gallery([],text,id));
  if(grid){if(!enabled)info.textContent='Allow online results to see images.';return}
  const aliases={'भारत':'India','लखनऊ':'Lucknow','दिल्ली':'Delhi','नई दिल्ली':'New Delhi','ताज महल':'Taj Mahal','ताजमहल':'Taj Mahal','यूट्यूब':'YouTube','गूगल':'Google','उत्तर प्रदेश':'Uttar Pradesh','मुंबई':'Mumbai','आगरा':'Agra','अयोध्या':'Ayodhya','एकेटीयू':'AKTU'};
- const lookup=Object.hasOwn(aliases,text)?aliases[text]:text;
- let basic=ready?local(lookup,1,true):{results:[],total:0};
- const quick=page===1?basic.results.slice(0,5):[];quick.forEach(r=>draw(r,false));
- if(quick.length)info.textContent=enabled?'Finding more results…':'Searching…';
+ const cleaned=topic(text).replace(/\s+(?:क्या है|कौन है|के बारे में)$/u,'');
+ const lookup=Object.hasOwn(aliases,cleaned)?aliases[cleaned]:cleaned;
  const fresh=/\b(today|news|latest|current)\b/i.test(text);
- const sites=text.length<64&&(!text.includes(' ')||!basic.total)?domains(text).catch(()=>[]):Promise.resolve([]);
+ let basic=ready?local(lookup,1,true):{results:[],total:0};
+ const quick=page===1?orderResults(lookup,basic.results.slice(0,35),text).slice(0,6):[];quick.forEach(r=>draw(r,false));
+ if(quick.length)info.textContent=enabled?'Finding more results…':'Searching…';
+ const sites=lookup.length<64&&(!text.includes(' ')||!basic.total)?domains(lookup).catch(()=>[]):Promise.resolve([]);
  const web=enabled?(cached?.text===text&&page>1&&Date.now()-cached.at<120000?cached.data:online(text,false,signal).catch(()=>({all:[],failed:4}))):{all:[],failed:0};
  const [names,data]=await Promise.all([sites,web,indexReady]);if(id!==version)return;
  if(!basic.total&&ready)basic=local(lookup,1,true);
  if(enabled)cached={text,data,at:Date.now()};
  const first=names.filter(r=>r.score>=4).slice(0,3),others=names.filter(r=>r.score<4).slice(0,basic.total?3:25);
  const extra=[...first.slice(0,1),...data.all,...(!basic.total&&!first.length&&!data.all.length?others:[])];
- const combinedList=orderResults(lookup,[...extra,...basic.results]);
+ const suggestion=basic.results.some(r=>r.key===norm(lookup))?null:corrected(lookup);
+ const combinedList=orderResults(lookup,[...extra,...basic.results],text);
+ if(suggestion){
+  const preferred=rows.find(r=>r.key===norm(suggestion)&&r.kind===0);
+  if(preferred){
+   const existing=combinedList.findIndex(r=>canonical(r.url)===canonical(preferred.url));
+   if(existing!==-1)combinedList.splice(existing,1);
+   combinedList.unshift(preferred)
+  }
+ }
  const total=combinedList.length,combined=combinedList.slice((page-1)*10,page*10);
  $('list').replaceChildren();combined.forEach(r=>draw(r,false));
  info.textContent=(combined.length?'':'No matching results. Try fewer words.')+(data.failed?' Some sources unavailable':'');
+ if(page===1&&suggestion){info.textContent='Did you mean ';node(info,'button',suggestion+'?').onclick=()=>go(suggestion)}
+ if(page===1&&total)refine(text,combinedList);
+ if(!total){
+  const fix=corrected(lookup);
+  if(fix){info.textContent='Did you mean ';node(info,'button',fix+'?').onclick=()=>go(fix)}
+  else if(!enabled){info.textContent='No matches. Try a shorter search or ';node(info,'button','review online search settings').onclick=()=>$('help').click()}
+ }
  if(!fresh&&page===1){
   if(/^(what|who|why|when|how|where|which|define|explain)\b|[?？]$/i.test(text)){
    const wiki=combined.find(r=>r.source?.startsWith('Wikipedia')&&r.snippet?.length>55&&norm(r.title)===norm(topic(text)));
@@ -432,8 +459,99 @@ async function loadIndex(){
  try{
  const data=await Promise.all([fetch('/model.json').then(r=>r.json()),fetch('/snapshot.json').then(r=>r.json())]);
  weights=data[0];rows=data[1].map(([title,url,tags,kind,snippet='',authority=0,time=0])=>({title,url,kind,snippet,authority,time,key:norm(title),full:norm([title,url,tags,snippet].join(' '))}));
- ready=true
+ prepareDirectory();ready=true
  }catch{ready=false}
 }
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+document.body.classList.toggle('installed',standalone);
+if(!standalone&&new URLSearchParams(location.search).get('install')==='ios'){
+ $('iosGuide').showModal();history.replaceState(null,'',location.pathname+location.hash)
+}
+$('dockHome').onclick=()=>$('home').click();
+$('dockFind').onclick=()=>{q.focus();q.select();q.scrollIntoView({block:'center'})};
+$('dockSaved').onclick=()=>$('saved').click();
+$('dockMore').onclick=()=>$('help').click();
+function prepareDirectory(){
+ const sites=[
+ ['AKTU','aktu.ac.in/','aktu university lucknow','Dr. A.P.J. Abdul Kalam Technical University, Lucknow. Find academic calendars, syllabi, circulars and examination notices.'],
+ ['Taj Mahal','www.tajmahal.gov.in/','agra india tajmahal ticket tourist tourism','Visitor information for the Taj Mahal in Agra, including opening hours, tickets and getting there.'],
+ ['Taj Mahal – Wikipedia','en.wikipedia.org/wiki/Taj_Mahal','agra history monument','History, architecture and construction of the mausoleum on the Yamuna in Agra.'],
+ ['Flipkart','www.flipkart.com/','india shopping mobile phones electronics','Browse phones, electronics, appliances and clothing.'],
+ ['IRCTC','www.irctc.co.in/','train ticket booking india railway','Book train tickets, check seat availability and manage reservations.'],
+ ['National Scholarship Portal','scholarships.gov.in/','scholarships nsp student application','Find scholarship schemes, submit an application or check its status.'],
+ ['DigiLocker','www.digilocker.gov.in/','digilocker documents india marksheet','Access digital certificates, marksheets and other issued documents.'],
+ ['National Testing Agency','nta.ac.in/','nta jee neet cuet exams','Exam notices and information for entrance tests conducted by NTA.'],
+ ['JEE Main','jeemain.nta.nic.in/','jee mains results registration admit card','Registration, information bulletins and announcements for JEE Main.'],
+ ['CBSE Results','results.cbse.nic.in/','cbse board results class 10 12','Class X and XII examination results from the Central Board of Secondary Education.'],
+ ['Python downloads','www.python.org/downloads/','python download install windows mac','Choose a Python release and installer for your operating system.'],
+ ['Python documentation','docs.python.org/3/','python docs tutorial reference','Python tutorials, standard library reference and language documentation.'],
+ ['AKTU One View','oneview.aktu.ac.in/','aktu result results semester exam marksheet','Check semester results using your university roll number.'],
+ ['AKTU ERP','erp.aktu.ac.in/','aktu student login erp','Sign in to the university ERP portal for student and academic services.'],
+ ['Lucknow district','lucknow.nic.in/','lucknow uttar pradesh india','Local administration, public services, district notices and places to visit in Lucknow.'],
+ ['GitHub Docs','docs.github.com/en','github documentation git guide','Guides for repositories, GitHub Actions, pull requests and account settings.'],
+ ['YouTube Studio','studio.youtube.com/','youtube studio creator channel','Manage channel videos, comments and analytics.']
+ ];
+ const byURL=new Map(rows.slice(0,500).map(r=>[canonical(r.url),r]));
+ for(const [title,path,tags,snippet] of sites){
+  const url='https://'+path,old=byURL.get(canonical(url));
+  if(old){old.full+=' '+tags;old.snippet=snippet;old.kind=0}
+  else rows.unshift({title,url,snippet,kind:0,key:norm(title),authority:1,full:norm([title,url,tags,snippet].join(' '))})
+ }
+}
+function corrected(term){
+ const t=norm(term);
+ if(!/^[a-z]{4,20}$/.test(t))return;
+ for(const r of rows){
+  const b=r.key;
+  if(r.kind!==0||!b||b.includes(' ')||b===t||Math.abs(t.length-b.length)>1)continue;
+  let i=0;while(t[i]===b[i])i++;
+  if(t.slice(i+1)===b.slice(i)||t.slice(i)===b.slice(i+1)||t.slice(i+1)===b.slice(i+1)||
+   (t[i]===b[i+1]&&t[i+1]===b[i]&&t.slice(i+2)===b.slice(i+2)))return r.title
+ }
+}
+function refine(text,hits){
+ const panel=$('related'),seen=new Set([norm(text)]),terms=[];
+ for(const r of hits){
+  const title=r.title.replace(/ [-–] Wikipedia$/,'').trim(),key=norm(title);
+  if(!seen.has(key)&&title.length<47&&key.length>2&&key.includes(norm(topic(text)))&&!r.source?.startsWith('Domain match')){
+   terms.push(title);seen.add(key)
+  }
+  if(terms.length===5)break
+ }
+ if(terms.length<2)return;
+ node(panel,'h2','Explore more');
+ for(const term of terms)node(panel,'button',term).onclick=()=>go(term);
+ panel.hidden=false
+}
+function excerpt(s,words){
+ s=s.replace(/\s+/g,' ').trim();
+ if(s.length<=235)return s;
+ let best=0,score=-1;
+ for(const m of s.matchAll(/(?:^|[.!?।]\s+)(?=\S)/gu)){
+  const pos=m.index+m[0].length,part=norm(s.slice(pos,pos+220));
+  const count=[...words].filter(w=>(' '+part+' ').includes(' '+w+' ')).length;
+  if(count>score){score=count;best=pos}
+ }
+ const str=s.slice(best);
+ return str.length<=235?str:str.slice(0,232).replace(/\s+\S*$/,'')+'…'
+}
+function copyControl(line,url){
+ const copy=node(line,'button','');copy.className='copy';copy.title='Copy link';copy.setAttribute('aria-label','Copy link');
+ const icon='<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></svg>';
+ copy.innerHTML=icon;
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);copy.textContent='✓';setTimeout(()=>copy.innerHTML=icon,1400)}catch{prompt('Copy link',url)}}
+}
+let selectedSuggestion=-1;
+q.onkeydown=e=>{
+ if(e.key==='Escape')return hideSuggest();
+ const items=[...$('suggest').children];
+ if($('suggest').hidden||!items.length||e.isComposing)return;
+ if(e.key==='Enter'&&items[selectedSuggestion]){e.preventDefault();items[selectedSuggestion].click();return}
+ if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+ e.preventDefault();
+ selectedSuggestion=(selectedSuggestion+(e.key==='ArrowDown'?1:selectedSuggestion<0?0:-1)+items.length)%items.length;
+ items.forEach((b,i)=>b.classList.toggle('highlight',i===selectedSuggestion))
+};
+
 const indexReady=loadIndex();
 render();
