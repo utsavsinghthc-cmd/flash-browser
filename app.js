@@ -17,7 +17,7 @@ function node(p,t,txt){const e=document.createElement(t);e.textContent=txt;p.app
 function link(p,name,url){
  const e=node(p,'a',name);if(!offline&&address(url)){e.href=url;e.rel='noopener noreferrer';e.target='_blank'}return e
 }
-function store(k,v){try{localStorage.setItem(k,v)}catch{}}
+function store(k,v){if(privateSearch)return;try{localStorage.setItem(k,v)}catch{}}
 try{
  document.documentElement.classList.toggle('light',localStorage.flashTheme==='light');
  book=JSON.parse(localStorage.flashBookmarks||'[]').map(x=>Array.isArray(x)?{title:x[0],url:x[1]}:x).filter(x=>address(x.url))
@@ -309,6 +309,7 @@ for(const [name,icon,url] of [['YouTube','▶','youtube.com'],['GitHub','</>','g
 function go(text,p=1,tab=kind==='saved'?'all':kind){
  hideSuggest();q.blur();text=text.trim();
  const params=new URLSearchParams();if(text)params.set('q',text);if(p>1)params.set('page',p);if(tab!=='all')params.set('tab',tab);
+ if(privateSearch){privateParams=params.toString();render();return}
  const next=params.toString()?'#'+params:'';if(location.hash===next)render();else location.hash=next
 }
 function controls(total,text){
@@ -350,6 +351,7 @@ function display(index){
  img.onerror=()=>{img.onerror=null;img.src=r.thumb};
  node(box,'h3',r.title);node(box,'p',r.credit);link(box,'Visit source ↗',r.url);
  if(address(r.license||''))link(box,' · License',r.license);
+ if(address(r.full||r.thumb))node(box,'button','Download image').onclick=()=>download(r.full||r.thumb,true);
  if(r.file)link(box,' · Image details',r.file);
  $('position').textContent=(selected+1)+' / '+pictures.length;
  if(!$('viewer').open)$('viewer').showModal()
@@ -386,13 +388,13 @@ function gallery(items,term,id){
 async function render(){
  const id=++version;pending?.abort();pending=new AbortController();const signal=pending.signal;aiWorker?.terminate();aiWorker=null;
  hideSuggest();$('viewer').close();$('preview').replaceChildren();
- const params=new URLSearchParams(location.hash.slice(1)||location.search);
+ const params=new URLSearchParams(privateSearch?privateParams:location.hash.slice(1)||location.search);
  kind=['images','saved'].includes(params.get('tab'))?params.get('tab'):'all';
  const saved=kind==='saved',text=saved?'':(params.get('q')||'').trim().slice(0,200);
  const home=!text&&!saved,grid=kind==='images',direct=address(text),enabled=permission==='yes'&&!direct;
  page=Math.max(1,Math.min(grid?10:10000,parseInt(params.get('page'))||1));
  q.value=text;q.placeholder=grid?'Search for images':'Search or enter a website';
- document.title=text?text+' – Flash Browser':'Flash Browser';
+ remember(text);document.title=privateSearch?'Private Search – Flash Browser':text?text+' – Flash Browser':'Flash Browser';
  document.body.classList.toggle('start',home);
  $('intro').hidden=$('shortcuts').hidden=!home;
  for(const k of ['all','images','saved','visual']){
@@ -450,7 +452,7 @@ async function render(){
    if(wiki)answer({text:wiki.snippet.split(/(?<=[.!?।])\s+/).slice(0,2).join(' '),sources:[wiki]});
    else answer(extract(text,combined))
   }
-  reader(text,combined,id)
+  if(!privateSearch)reader(text,combined,id)
  }
  controls(total,text);
 }
@@ -552,6 +554,146 @@ q.onkeydown=e=>{
  selectedSuggestion=(selectedSuggestion+(e.key==='ArrowDown'?1:selectedSuggestion<0?0:-1)+items.length)%items.length;
  items.forEach((b,i)=>b.classList.toggle('highlight',i===selectedSuggestion))
 };
+
+const panel=$('panel'),pane=$('pane'),tasks=[];
+let lastRecorded='',privateSearch=false,privateParams='',normalState,profile=null,authGeneration=0;
+function readStore(k,fallback){try{return JSON.parse(localStorage.getItem(k))??fallback}catch{return fallback}}
+let recent=readStore('flashRecent',[]),recording=readStore('keepRecent',false)===true;
+if(!Array.isArray(recent))recent=[];
+function remember(t){
+ if(privateSearch||!recording||!t||address(t)||page!==1||lastRecorded===t)return;lastRecorded=t;
+ recent=[t,...recent.filter(x=>x!==t)].slice(0,50);store('flashRecent',JSON.stringify(recent))
+}
+function menu(title){
+ $('panelTitle').textContent=title||'Flash Browser';$('hub').hidden=!!title;pane.hidden=!title;
+ $('returnPanel').hidden=!title;pane.replaceChildren();
+ if(!panel.open)panel.showModal()
+}
+function btn(label,fn,root=pane){const b=node(root,'button',label);b.onclick=fn;return b}
+$('menu').onclick=$('returnPanel').onclick=()=>menu();
+$('closePanel').onclick=()=>panel.close();
+$('preferences').onclick=()=>{panel.close();$('help').click()};
+$('marks').onclick=()=>{panel.close();$('saved').click()};
+function togglePrivate(){
+ panel.close();$('guide').close();$('viewer').close();pending?.abort();aiWorker?.terminate();
+ cached=null;pictures=[];privateParams='';$('suggest').replaceChildren();q.value='';
+ if(!privateSearch){
+  normalState={book,permission,theme:document.documentElement.classList.contains('light'),wall:document.body.classList.contains('valley')};
+  privateSearch=true;permission='';book=[];authGeneration++;
+ }else{
+  tasks.filter(t=>t.secret).forEach(t=>t.controller.abort());
+  for(let i=tasks.length-1;i>=0;i--)if(tasks[i].secret)tasks.splice(i,1);
+  privateSearch=false;book=normalState.book;permission=normalState.permission;
+  document.documentElement.classList.toggle('light',normalState.theme);document.body.classList.toggle('valley',normalState.wall);
+  normalState=null
+ }
+ document.body.classList.toggle('secret',privateSearch);
+ $('privateBar').hidden=!privateSearch;$('privacy').querySelector('span').textContent=privateSearch?'End private search':'Private Search';
+ $('past').hidden=$('account').hidden=privateSearch;
+ $('network').checked=permission==='yes';$('guideText').textContent='';
+ render()
+}
+$('privacy').onclick=()=>{
+ if(privateSearch)return togglePrivate();
+ menu('Private Search');
+ node(pane,'p','Flash keeps new searches and saved links in this tab’s memory until you exit. Search terms stay out of the address bar. Online results start off.');
+ node(pane,'p','This does not isolate cookies or hide activity on external sites. Your browser may keep visited pages and downloaded files. For full private browsing, open a private browser window.');
+ btn('Start private search',togglePrivate).className='primary'
+};
+$('endPrivate').onclick=togglePrivate;
+window.addEventListener('pagehide',()=>{if(privateSearch)togglePrivate()});
+$('past').onclick=()=>{
+ menu('Search history');
+ const label=node(pane,'label',''),check=node(label,'input','');check.type='checkbox';check.checked=recording;
+ label.append(' Remember up to 50 searches here');check.onchange=()=>{recording=check.checked;store('keepRecent',JSON.stringify(recording))};
+ node(pane,'p','Only regular searches on this device. Clearing this list does not erase your browser history.');
+ if(!recent.length)node(pane,'p','No searches saved.');
+ else btn('Clear search list',()=>{recent=[];store('flashRecent','[]');$('past').click()});
+ recent.forEach(t=>btn(t,()=>{panel.close();go(t,1,'all')}))
+};
+function saveFile(blob,name){
+ const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+function renderTasks(){
+ const list=$('transfers');if(!list)return;list.replaceChildren();
+ for(const t of tasks.filter(t=>t.secret===privateSearch)){
+  const row=node(list,'div','');node(row,'strong',t.name);node(row,'p',t.state);
+  if(!t.done)btn('Cancel',()=>t.controller.abort(),row);
+  if(t.failed)link(row,'Open original in browser ↗',t.url)
+ }
+ if(!list.children.length)node(list,'p','No file requests in this session.')
+}
+const webView=/Android.*; wv\)/.test(navigator.userAgent);
+async function download(url,imageOnly=false){
+ if(webView){$('viewer').close();panel.close();location.assign(url);return}
+ const secret=privateSearch,controller=new AbortController(),u=new URL(url);
+ const t={name:u.pathname.split('/').pop().slice(-90)||u.hostname,url,secret,controller,state:'Connecting…'};
+ tasks.unshift(t);$('viewer').close();$('files').click();
+ try{
+ const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});
+ const type=(res.headers.get('content-type')||'').split(';')[0].trim();
+ const ext={'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp','image/avif':'avif','application/pdf':'pdf','text/plain':'txt','application/zip':'zip','audio/mpeg':'mp3','video/mp4':'mp4'}[type];
+ if(!res.ok||!ext||(imageOnly&&!type.startsWith('image/'))||!res.body)throw Error();
+ const limit=32*1024*1024,total=Number(res.headers.get('content-length'));if(total>limit)throw Error();
+ let size=0,last=0;const chunks=[],stream=res.body.getReader();
+ while(true){
+ const {done,value}=await stream.read();if(done)break;
+ size+=value.length;if(size>limit)throw Error();
+ chunks.push(value);
+ if(Date.now()-last>180){last=Date.now();t.state=total?Math.min(100,Math.floor(size/total*100))+'%':Math.ceil(size/1024)+' KB';renderTasks()}
+ }
+ if(!size||controller.signal.aborted)throw Error();
+ t.name=(t.name.replace(/\.[^.]+$/,'').replace(/[^a-z0-9_-]/gi,'_').slice(0,70)||'Flash')+'.'+ext;
+ saveFile(new Blob(chunks,{type}),t.name);t.state='Sent to browser · '+Math.ceil(size/1024)+' KB'
+ }catch{t.failed=!controller.signal.aborted;t.state=t.failed?'Direct download unavailable. Open the original to save it.':'Cancelled';controller.abort()}
+ finally{t.done=true;renderTasks()}
+}
+$('files').onclick=()=>{
+ menu('Downloads');
+ node(pane,'p','Paste a public HTTPS file link. Images, PDFs, text, ZIP, MP3 and MP4 up to 32 MB. Some sites require saving in your browser.');
+ const input=node(pane,'input','');input.type='url';input.placeholder='https://…';input.autocomplete='off';input.setAttribute('aria-label','File URL');
+ btn('Download file',()=>{const url=address(input.value.trim());if(url)download(url);else{input.setCustomValidity('Enter an HTTPS file address');input.reportValidity()}}).className='primary';
+ input.oninput=()=>input.setCustomValidity('');
+ if(webView)node(pane,'p','Android WebView opens the original file link. Check Android Downloads for saved files.');
+ if(!webView&&book.length)btn('Export saved links',()=>saveFile(new Blob([JSON.stringify(book,null,2)],{type:'application/json'}),'flash-saved.json'));
+ node(pane,'div','').id='transfers';renderTasks();
+ btn('Clear finished requests',()=>{for(let i=tasks.length-1;i>=0;i--)if(tasks[i].done&&tasks[i].secret===privateSearch)tasks.splice(i,1);renderTasks()});
+ node(pane,'p','This list covers downloads started here. Your browser manages files saved to your device.')
+};
+const clientId=document.querySelector('meta[name="google-client-id"]')?.content;
+let sdk;
+function googleLogin(){
+ const attempt=++authGeneration;
+ const status=node(pane,'p','Loading Google sign-in…');
+ if(!sdk)sdk=new Promise((resolve,reject)=>{
+ const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;
+ script.onload=resolve;script.onerror=reject;document.head.append(script)
+ });
+ sdk.then(()=>{
+ if(attempt!==authGeneration||!status.isConnected||privateSearch)return;
+ const fail=()=>status.textContent='Sign-in was not completed. Try again in Safari or Chrome.';
+ const client=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'openid email profile',include_granted_scopes:false,error_callback:fail,callback:async result=>{
+ if(result.error||!result.access_token)return fail();
+ try{
+ const r=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+result.access_token},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+ if(!r.ok)throw Error();
+ const user=await r.json();if(!user.sub||!user.email_verified)throw Error();
+ if(attempt!==authGeneration||privateSearch||!status.isConnected)return;
+ profile={name:user.name||user.email,email:user.email};$('account').click()
+ }catch{fail()}
+ }});
+ status.textContent='Only your name and email are shown in this tab. Bookmarks and history stay on this device.';
+ btn('Sign in with Google',()=>client.requestAccessToken({prompt:'select_account'}))
+ }).catch(()=>{sdk=null;status.textContent='Google sign-in could not load. Open Flash in a supported browser.'})
+}
+$('account').onclick=()=>{
+ menu('Account');
+ if(profile){node(pane,'strong',profile.name);node(pane,'p',profile.email);
+ btn('Sign out of Flash',()=>{authGeneration++;profile=null;$('account').click()});return}
+ if(clientId&&clientId.endsWith('.apps.googleusercontent.com'))googleLogin();
+ else{node(pane,'strong','Guest');node(pane,'p','Google sign-in is not connected yet. Saved links stay on this device.')}
+};
+panel.addEventListener('close',()=>{pane.replaceChildren();authGeneration++});
 
 const indexReady=loadIndex();
 render();
