@@ -111,7 +111,7 @@ function orderResults(text,items,original=text){
   if(!fresh&&r.source?.startsWith('Crossref'))score-=10;
   if(r.snippet)score+=8;
   if(r.source?.startsWith('Website listed'))score+=28;
-  if(isDomain)score-=exact?32:55;
+  if(isDomain)score-=exact?55:80;
   if(fresh&&r.time)score+=110*Math.exp(-Math.max(0,Date.now()/1000-r.time)/604800);
   score+=12/(1+i/8);
   if(!results.has(key)||results.get(key).score<score)results.set(key,{r,score,host});
@@ -123,6 +123,7 @@ function orderResults(text,items,original=text){
  }
  return top.concat(rest)
 }
+let displayed=new Set();
 function draw(r,saved){
  const url=address(r.url||'');if(!url)return;
  const u=new URL(url),host=u.hostname.replace(/^www\./,'');
@@ -137,9 +138,21 @@ function draw(r,saved){
  copyControl(line,url);
  const has=()=>book.some(y=>canonical(y.url)===canonical(url)),b=node(line,'button',has()?'★':'☆');
  const title=(r.title||host).replace(/^FLASH Browser/,'Flash Browser').replace(/ · Website$/,'');
- b.setAttribute('aria-label','Save '+title);b.setAttribute('aria-pressed',has());b.title=has()?'Remove from saved':'Save link';
- b.onclick=()=>{book=has()?book.filter(y=>canonical(y.url)!==canonical(url)):[{title,url},...book];store('flashBookmarks',JSON.stringify(book));b.textContent=has()?'★':'☆';b.setAttribute('aria-pressed',has());b.title=has()?'Remove from saved':'Save link';if(saved)render()};
+ const paint=()=>{b.innerHTML='<svg aria-hidden="true"><use href="#mark"/></svg>';b.setAttribute('aria-label',(has()?'Unsave ':'Save ')+title)};
+ paint();b.setAttribute('aria-pressed',has());b.title=has()?'Remove from saved':'Save link';
+ b.onclick=()=>{book=has()?book.filter(y=>canonical(y.url)!==canonical(url)):[{title,url},...book];store('flashBookmarks',JSON.stringify(book));paint();b.setAttribute('aria-pressed',has());b.title=has()?'Remove from saved':'Save link';if(saved)render()};
  link(card,title,url);
+ if(!saved&&page===1&&card===card.parentNode.firstElementChild&&r.kind===0&&u.pathname==='/'){
+  const shortcuts=rows.filter(x=>{if(x.kind!==0||displayed.has(canonical(x.url))||canonical(x.url)===canonical(url))return false;
+   const domain=new URL(x.url).hostname.replace(/^www\./,'');
+   return domain===host||domain.endsWith('.'+host)
+  }).slice(0,3);
+  if(shortcuts.length){
+   const links=node(card,'div','');links.className='siteLinks';
+   for(const item of shortcuts)link(links,item.title,item.url);
+   queueMicrotask(()=>card.append(links))
+  }
+ }
  if(r.snippet){
   const p=node(card,'p',''),words=new Set(tokens(q.value)),s=excerpt(r.snippet,words);
   for(const part of s.split(/([\p{L}\p{M}\p{N}]+)/u))if(part&&words.has(norm(part)))node(p,'strong',part);else p.append(part)
@@ -393,7 +406,7 @@ async function render(){
  const saved=kind==='saved',text=saved?'':(params.get('q')||'').trim().slice(0,200);
  const home=!text&&!saved,grid=kind==='images',direct=address(text),enabled=permission==='yes'&&!direct;
  page=Math.max(1,Math.min(grid?10:10000,parseInt(params.get('page'))||1));
- q.value=text;q.placeholder=grid?'Search for images':'Search or enter a website';
+ $('density').hidden=grid;q.value=text;q.placeholder=grid?'Search for images':'Search or enter a website';
  remember(text);document.title=privateSearch?'Private Search – Flash Browser':text?text+' – Flash Browser':'Flash Browser';
  document.body.classList.toggle('start',home);
  $('intro').hidden=$('shortcuts').hidden=!home;
@@ -403,6 +416,9 @@ async function render(){
  for(const k of ['gallery','strip','answer','list','tools','pages'])$(k).replaceChildren();
  $('gallery').hidden=$('strip').hidden=$('answer').hidden=true;
  $('access').hidden=!text||!!direct||enabled||(!grid&&permission==='no');
+ displayed.clear();const permissionBox=$('access');
+ const arrange=()=>{if(matchMedia('(min-width:1000px)').matches&&!grid&&!home)$('rail').prepend(permissionBox);else $('info').after(permissionBox)};
+ arrange();window.onresize=arrange;
  const info=$('info');info.textContent='';window.scrollTo(0,0);
  $('related').hidden=true;$('related').replaceChildren();
  for(const k of ['Home','Find','Saved'])$('dock'+k).setAttribute('aria-current',(home?k==='Home':saved?k==='Saved':k==='Find')?'page':'false');
@@ -433,11 +449,12 @@ async function render(){
   if(preferred){
    const existing=combinedList.findIndex(r=>canonical(r.url)===canonical(preferred.url));
    if(existing!==-1)combinedList.splice(existing,1);
-   combinedList.unshift(preferred)
+   combinedList.unshift(preferred);
+   for(let i=combinedList.length-1;i>0;i--)if(combinedList[i].source?.startsWith('Domain match'))combinedList.splice(i,1)
   }
  }
  const total=combinedList.length,combined=combinedList.slice((page-1)*10,page*10);
- $('list').replaceChildren();combined.forEach(r=>draw(r,false));
+ displayed=new Set(combined.map(x=>canonical(x.url)));$('list').replaceChildren();combined.forEach(r=>draw(r,false));
  info.textContent=(combined.length?'':'No matching results. Try fewer words.')+(data.failed?' Some sources unavailable':'');
  if(page===1&&suggestion){info.textContent='Did you mean ';node(info,'button',suggestion+'?').onclick=()=>go(suggestion)}
  if(page===1&&total)refine(text,combinedList);
@@ -520,7 +537,7 @@ function refine(text,hits){
   }
   if(terms.length===5)break
  }
- if(terms.length<2)return;
+ if(terms.length<2||hits.length<=4)return;
  node(panel,'h2','Explore more');
  for(const term of terms)node(panel,'button',term).onclick=()=>go(term);
  panel.hidden=false
@@ -556,7 +573,7 @@ q.onkeydown=e=>{
 };
 
 const panel=$('panel'),pane=$('pane'),tasks=[];
-let lastRecorded='',privateSearch=false,privateParams='',normalState,profile=null,authGeneration=0;
+let lastRecorded='',privateSearch=false,privateParams='',normalState,authGeneration=0;
 function readStore(k,fallback){try{return JSON.parse(localStorage.getItem(k))??fallback}catch{return fallback}}
 let recent=readStore('flashRecent',[]),recording=readStore('keepRecent',false)===true;
 if(!Array.isArray(recent))recent=[];
@@ -564,7 +581,7 @@ function remember(t){
  if(privateSearch||!recording||!t||address(t)||page!==1||lastRecorded===t)return;lastRecorded=t;
  recent=[t,...recent.filter(x=>x!==t)].slice(0,50);store('flashRecent',JSON.stringify(recent))
 }
-function menu(title){
+function menu(title){stopWatching();authGeneration++;
  $('panelTitle').textContent=title||'Flash Browser';$('hub').hidden=!!title;pane.hidden=!title;
  $('returnPanel').hidden=!title;pane.replaceChildren();
  if(!panel.open)panel.showModal()
@@ -660,40 +677,66 @@ $('files').onclick=()=>{
  btn('Clear finished requests',()=>{for(let i=tasks.length-1;i>=0;i--)if(tasks[i].done&&tasks[i].secret===privateSearch)tasks.splice(i,1);renderTasks()});
  node(pane,'p','This list covers downloads started here. Your browser manages files saved to your device.')
 };
-const clientId=document.querySelector('meta[name="google-client-id"]')?.content;
-let sdk;
-function googleLogin(){
- const attempt=++authGeneration;
- const status=node(pane,'p','Loading Google sign-in…');
- if(!sdk)sdk=new Promise((resolve,reject)=>{
- const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;
- script.onload=resolve;script.onerror=reject;document.head.append(script)
- });
- sdk.then(()=>{
- if(attempt!==authGeneration||!status.isConnected||privateSearch)return;
- const fail=()=>status.textContent='Sign-in was not completed. Try again in Safari or Chrome.';
- const client=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'openid email profile',include_granted_scopes:false,error_callback:fail,callback:async result=>{
- if(result.error||!result.access_token)return fail();
- try{
- const r=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+result.access_token},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
- if(!r.ok)throw Error();
- const user=await r.json();if(!user.sub||!user.email_verified)throw Error();
- if(attempt!==authGeneration||privateSearch||!status.isConnected)return;
- profile={name:user.name||user.email,email:user.email};$('account').click()
- }catch{fail()}
- }});
- status.textContent='Only your name and email are shown in this tab. Bookmarks and history stay on this device.';
- btn('Sign in with Google',()=>client.requestAccessToken({prompt:'select_account'}))
- }).catch(()=>{sdk=null;status.textContent='Google sign-in could not load. Open Flash in a supported browser.'})
+let connection,detach;
+const clientConfig={"apiKey": "AIzaSyDGb4Yg-klEWbuL0kJkHzy-WRbEGJ1w3tk", "authDomain": "flash-browser-e2d9f.firebaseapp.com", "projectId": "flash-browser-e2d9f", "appId": "1:724182918923:web:bd571660c993b47f48640e"};
+const unavailable=/Android.*; wv\)|Electron\/|iP(?:hone|ad|od).*AppleWebKit(?!.*Safari)/i.test(navigator.userAgent)&&(!standalone||/Electron\/|; wv\)/i.test(navigator.userAgent));
+function stopWatching(){detach?.();detach=null}
+function showAccount(session,user){
+ if(privateSearch||!panel.open||pane.hidden)return;
+ pane.replaceChildren();
+ const note=node(pane,'p','');
+ function action(label,run){
+  const b=btn(label,async()=>{
+   const attempt=authGeneration;
+   for(const el of pane.querySelectorAll('button'))el.disabled=true;
+   note.textContent='Please wait…';
+   try{await run()}
+   catch(e){
+    if(attempt!==authGeneration||!note.isConnected||privateSearch)return;
+    note.textContent=({'auth/popup-closed-by-user':'Sign-in cancelled.','auth/popup-blocked':'Allow the Google popup and try again.','auth/network-request-failed':'Check your connection and try again.','auth/user-mismatch':'Choose the same Google account to confirm deletion.','auth/unauthorized-domain':'This website is not yet authorized for sign-in.'})[e.code]||'Could not complete this request. Please try again.';
+   }finally{if(note.isConnected)for(const el of pane.querySelectorAll('button'))el.disabled=false}
+  });
+  return b
+ }
+ if(!user){
+  note.textContent='Create or open your Flash Browser account. A Google window will ask you to choose your account.';
+  const signIn=action('Continue with Google',()=>session.login());
+  signIn.className='primary google';
+  btn('Continue as guest',()=>panel.close());
+ }else{
+  note.textContent='Signed in to Flash Browser';
+  node(pane,'strong',user.displayName||'Flash Browser user');node(pane,'p',user.email||'');
+  action('Sign out of Flash',()=>session.logout());
+  action('Delete Flash account',async()=>{
+   if(!confirm('Delete your Flash Browser account permanently? Your Google account and local saved links will stay on this device.')){note.textContent='Deletion cancelled.';return}
+   await session.remove()
+  })
+ }
+ node(pane,'p','Saved links and history stay in this browser profile, even after sign-out.');
+ pane.insertAdjacentHTML('beforeend','<details class="accountPrivacy"><summary>Account privacy</summary><p>Google verifies your identity. Flash Browser uses Firebase Authentication to store your Google-linked user ID, email and profile information and to keep you signed in on this browser. Sign out before leaving a shared device.</p><p>Signing in does not upload your history or saved links. Online search has its own consent settings. You can delete your Flash account here after signing in. This leaves Google and your local data unchanged.</p><a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer">Firebase privacy information ↗</a></details>');
 }
-$('account').onclick=()=>{
- menu('Account');
- if(profile){node(pane,'strong',profile.name);node(pane,'p',profile.email);
- btn('Sign out of Flash',()=>{authGeneration++;profile=null;$('account').click()});return}
- if(clientId&&clientId.endsWith('.apps.googleusercontent.com'))googleLogin();
- else{node(pane,'strong','Guest');node(pane,'p','Google sign-in is not connected yet. Saved links stay on this device.')}
+$('account').onclick=async()=>{
+ if(privateSearch)return;
+ stopWatching();menu('Flash account');
+ const attempt=++authGeneration;
+ if(!clientConfig||document.documentElement.dataset.auth==='pending'){
+  node(pane,'strong','Guest');node(pane,'p','Google sign-in is being set up. You can keep searching and saving links on this device.');return
+ }
+ if(unavailable){
+  node(pane,'p','Use Flash Browser in Safari or Chrome for secure Google sign-in. This app cannot share that session yet.');return
+ }
+ const status=node(pane,'p','Opening your account…');
+ try{
+  connection??=import('./4b117590fa-session.js').then(m=>m.connect(clientConfig));
+  const session=await connection;
+  if(attempt!==authGeneration||!status.isConnected||privateSearch)return;
+  detach=session.watch(user=>{if(attempt===authGeneration&&panel.open&&!privateSearch)showAccount(session,user)})
+ }catch{connection=null;if(status.isConnected)status.textContent='Account unavailable. Check your connection and try again.'}
 };
-panel.addEventListener('close',()=>{pane.replaceChildren();authGeneration++});
-
+panel.addEventListener('close',()=>{stopWatching();pane.replaceChildren();authGeneration++});
+$('profileBtn').onclick=()=>{if(!privateSearch)$('account').click()};
+const dense=()=>{$('density').setAttribute('aria-pressed',document.body.classList.contains('dense'))};
+document.body.classList.toggle('dense',readStore('flashCompact',false)===true);dense();
+$('density').onclick=()=>{store('flashCompact',JSON.stringify(document.body.classList.toggle('dense')));dense()};
 const indexReady=loadIndex();
 render();

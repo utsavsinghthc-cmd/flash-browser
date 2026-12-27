@@ -174,3 +174,101 @@ article p{margin:6px 0 0;max-width:74ch;line-height:1.56}
 #viewer #preview button{display:block;margin:12px auto;background:var(--panel);border:1px solid var(--edge)}
 @media(max-width:540px){header div button#library{display:none}header{gap:4px}header div{gap:0}#home{white-space:nowrap;font-size:15px}#panel{margin:auto auto 0;border-radius:22px 22px 0 0;width:100%;max-width:100%;padding-bottom:env(safe-area-inset-bottom)}}
 @media(max-width:370px){header div button#help{display:none}}
+
+:root{--accent:#ffbf52;--soft:#22262f;--top:#11141b}
+.light{--accent:#975000;--soft:#f0f3f8;--top:#fff}
+body:not(.start){--bg:var(--top);--panel:var(--soft);--edge:#2a303b;--link:#9fc6ff}
+.light body:not(.start){--bg:#fff;--panel:#f5f7fa;--edge:#e1e6ef;--link:#1249b8}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif}
+#profileBtn{width:auto;min-width:40px;gap:7px;padding:8px 14px;font-weight:600;background:var(--soft);border:1px solid var(--edge)}
+.start #profileBtn{background:#fff;color:#171c24;border:0}
+.start header>div{padding:4px;gap:3px}
+#profileBtn svg{width:18px}
+.secret #profileBtn,#help{display:none}
+.start #intro{margin-bottom:30px}
+.start #clock{font-weight:400;font-variant-numeric:tabular-nums}
+.start #date{font-weight:450;letter-spacing:.15px}
+#form{transition:box-shadow .16s}
+.start #form{box-shadow:0 12px 40px #0614293b}
+#form:focus-within{outline:2px solid #e69a30;outline-offset:2px}
+#q{font-size:17px}
+#shortcuts b{font-family:inherit;border:1px solid #ffffff56;box-shadow:0 6px 18px #09132544;border-radius:16px}
+#shortcuts a:first-child b{color:#c71928}#shortcuts a:nth-child(4) b{color:#166db4}#shortcuts a:last-child b{background:#ffb635}
+#shortcuts a:nth-child(3) b{font-family:Georgia,serif}
+#shortcuts a:nth-child(2) b,#shortcuts a:nth-child(5) b{font-size:16px}
+#home{letter-spacing:-.65px}
+#form .go{border-radius:50%}
+#suggest{border-radius:18px;box-shadow:0 18px 34px #0002;overflow:auto;max-height:42vh}
+#suggest button{overflow-wrap:anywhere;padding:12px 18px}
+#suggest button:before{content:'↗';color:var(--sub);padding-right:12px}
+body:not(.start) #form{background:var(--top);box-shadow:0 2px 8px #0001;border:1px solid var(--edge)}
+body:not(.start) nav{gap:20px;align-items:center}
+nav button{font-weight:500;gap:8px;padding:13px 4px;border-bottom-width:2px}
+nav button.active{color:var(--accent)}
+#density{margin-left:auto;border:none;font-weight:500;font-size:13px}
+#density[aria-pressed=true]{color:var(--accent)}
+#access:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 14px;background:var(--soft);border:0;border-radius:14px;margin-block:14px 8px}
+#access span{font-size:14px;margin:0 auto 0 0}
+#access details{width:100%;margin-top:0}
+#access button{padding:7px 13px;font-size:13px;min-height:33px}
+#content{margin-top:18px}
+#tools:not(:empty){gap:5px;align-items:center;margin-bottom:14px}
+#tools #ask,#tools button{border-radius:24px;padding:6px 14px;background:var(--soft)}
+#tools small{color:var(--sub)}
+#list article{padding:19px 0 20px;border:0}
+#list article:first-child{padding-top:4px}
+#list article+article{border-top:1px solid var(--edge)}
+article .meta span{font-size:14px;font-weight:500}
+article .meta small{font-size:12px;line-height:1.45}
+article .initial{width:32px;height:32px;border-radius:50%;font-size:14px;font-weight:650;margin-right:6px}
+article a{font-size:21px;letter-spacing:-.36px;font-weight:500;line-height:1.35}
+article>div{margin-bottom:6px}
+article>div button svg{width:18px;height:18px}
+article>div button[aria-pressed=true] svg{fill:currentColor}
+article p{margin-top:5px;line-height:1.55;max-width:74ch;font-size:15px}
+#list .siteLinks{display:flex;justify-content:flex-start;gap:6px 18px;flex-wrap:wrap;margin:12px 0 0}
+#list .siteLinks a{font-size:14px;letter-spacing:0;line-height:1.7}
+#list .siteLinks a:after{content:' ›'}
+#related:not([hidden]){border:1px solid var(--edge);padding:16px 18px;margin-top:12px;border-radius:18px}
+#related button{padding:10px 2px;font-size:14px;overflow-wrap:anywhere}
+#related button:last-child{border-bottom:0}
+#related h2{font-size:16px;letter-spacing:-.2px;margin:0 0 6px}
+#pages button{border-radius:12px}
+.dense #list article{padding:10px 0}.dense #list article p{-webkit-line-clamp:1}.dense #list article a{font-size:18px}.dense article .initial{width:26px;height:26px}.dense article>div{margin-bottom:1px}.dense #list .siteLinks{display:none}
+#pane .primary{justify-content:center;min-height:46px;border-radius:24px;background:#fff;color:#1d2431;border:1px solid #cfd5df}
+#pane .primary:hover{background:#edf3ff}
+#pane button:disabled{opacity:.65}
+@media(min-width:1050px){
+body:not(.start) main{width:min(1060px,calc(100vw - 252px));margin-left:max(202px,calc((100vw - 1060px)/2))}
+body:not(.start) header{height:90px;padding:0 2vw}
+body:not(.start) .query{margin-left:0;margin-top:-72px;max-width:min(675px,calc(100vw - 490px))}
+body:not(.start) nav{margin-top:12px}
+#content:not(:has(#gallery:not([hidden]))){grid-template-columns:minmax(0,675px) minmax(220px,1fr);gap:clamp(25px,4vw,64px)}
+}
+@media(max-width:680px){
+#profileBtn{padding:6px;width:36px;min-width:36px}#profileBtn span,#density span{display:none}
+body:not(.start) nav{gap:14px;justify-content:flex-start}
+nav button{font-size:13px;gap:5px;padding:10px 2px}
+#density{width:33px}
+#list article{padding:15px 0}article a{font-size:19px}
+#access:not([hidden]){padding:10px 12px;gap:3px}
+#access span{font-size:13px}#access button{padding-inline:8px}
+#shortcuts{display:grid;grid-template-columns:repeat(3,80px);gap:4px 13px}
+.start #shortcuts a{padding-block:7px}
+#q{font-size:16px}
+#list .siteLinks{gap:6px 14px}
+#tools:not(:empty){flex-wrap:wrap}
+}
+@media(max-width:380px){#theme{display:none}body:not(.start) nav{gap:8px}}
+#rail #access:not([hidden]){margin:0 0 18px;padding:18px;gap:8px}
+#rail #access span{width:100%;font-weight:600;margin-bottom:5px}
+#rail #access summary{margin-top:3px}
+#rail #notice{font-size:13px}
+#rail:has(#access:not([hidden])){padding-top:0}
+#tools:not(:empty){margin-bottom:20px}
+@media(max-width:680px){#tools:not(:empty){gap:5px;margin-top:4px}}
+.accountPrivacy{font-size:13px;color:var(--sub);padding:10px 0;border-top:1px solid var(--edge)}
+.accountPrivacy summary{cursor:pointer}
+#pane .google{font-weight:550;letter-spacing:.1px;gap:10px}
+#pane .google svg{width:20px;height:20px;stroke:none;fill:currentColor}
+#pane button[aria-label="Delete Flash account"]{color:#e16868}
