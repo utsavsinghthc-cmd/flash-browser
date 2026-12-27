@@ -1,4 +1,4 @@
-const cacheName='flash-web-e37656fc03';
+const cacheName='flash-web-9585e19ed7';
 const assets=['/flash.html','/flash.webmanifest','/flash-180.png','/flash-192.png','/flash-512.png','/9247995d8f-app.js','/3cbcff1cdd-styles.css','/model.json','/snapshot.json','/lake.jpg','/valley.jpg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(c=>c.addAll(assets.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('flash-web-')&&k!==cacheName)await caches.delete(k);await self.clients.claim()})()));
